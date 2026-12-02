@@ -17,11 +17,11 @@ class MaintenanceController extends Controller
     {
         $link = public_path('storage');
 
-        if (is_link($link) && is_dir($link)) {
+        if ($this->isSymlink($link)) {
             return redirect()->route('admin.dashboard')->with('status', 'Storage link đã tồn tại (public/storage), không cần tạo lại.');
         }
 
-        if (file_exists($link) && ! is_link($link)) {
+        if (file_exists($link)) {
             return redirect()->route('admin.dashboard')->withErrors(
                 'Đã có một thư mục/file thật tên "public/storage". Hãy xoá hoặc đổi tên nó (qua File Manager) rồi mở lại link này.'
             );
@@ -39,8 +39,30 @@ class MaintenanceController extends Controller
             return redirect()->route('admin.dashboard')->withErrors('Không tạo được storage link: '.$e->getMessage());
         }
 
-        return is_link($link)
+        return $this->isSymlink($link)
             ? redirect()->route('admin.dashboard')->with('status', 'Đã tạo storage link thành công. Ảnh tải lên sẽ hiển thị bình thường.')
             : redirect()->route('admin.dashboard')->withErrors('Không tạo được storage link: '.trim(Artisan::output()));
+    }
+
+    /**
+     * Nhận diện symlink đa nền tảng.
+     *
+     * Trên Windows, PHP is_link() thường trả về FALSE cho symlink trỏ tới THƯ MỤC
+     * (và is_dir() cũng trả FALSE), khiến storage link đã có bị nhầm là "thư mục thật".
+     * Vì vậy phải dựa thêm vào readlink()/linkinfo() mới nhận ra đúng.
+     */
+    private function isSymlink(string $path): bool
+    {
+        if (is_link($path)) {
+            return true;
+        }
+
+        // Windows: symlink/junction tới thư mục vẫn đọc được đích qua readlink().
+        if (@readlink($path) !== false) {
+            return true;
+        }
+
+        // Dự phòng: điểm reparse mà PHP không coi là file/thư mục thường = link.
+        return @linkinfo($path) > 0 && ! is_file($path) && ! is_dir($path);
     }
 }
