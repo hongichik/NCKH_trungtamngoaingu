@@ -1,9 +1,18 @@
 <?php
 
 use App\Http\Controllers\Api\DbSyncController;
+use App\Http\Controllers\Api\ExamPackageController;
 use App\Http\Controllers\Api\FileSyncController;
 use App\Http\Middleware\VerifyDbSyncToken;
+use App\Http\Middleware\VerifyExamToken;
 use Illuminate\Support\Facades\Route;
+
+// MÃ HOÁ ĐỀ (v3): nhận gói đã mã hoá từ hội đồng, phát lại cho máy chủ thi. Web KHÔNG giải mã.
+Route::middleware(VerifyExamToken::class)->group(function () {
+    Route::post('council/exams/{examId}/packages', [ExamPackageController::class, 'upload'])->where('examId', '[A-Za-z0-9._-]+');
+    Route::get('exams', [ExamPackageController::class, 'index']);
+    Route::get('exams/{examId}/package', [ExamPackageController::class, 'download'])->where('examId', '[A-Za-z0-9._-]+');
+});
 
 Route::prefix('db-sync')->group(function () {
     Route::get('status', [DbSyncController::class, 'status'])->middleware(VerifyDbSyncToken::class.':any');
